@@ -3,7 +3,7 @@ Dashboard con los datos de CDC Diabetes Health Indicators (URL: https://archive.
 
 
 
-# Estructura de archivos en tu repositorio GitHub
+## Estructura de archivos en repositorio GitHub
 - app.py (interfaz web, métricas y matriz de confusión del modelo ganador, y formulario de predicción)
 - modelo_diabetes_ganador.joblib (generado al ejecutar tu cuaderno)
 - requirements.txt
