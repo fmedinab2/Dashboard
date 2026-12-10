@@ -2,9 +2,9 @@
 Dashboard con los datos de CDC Diabetes Health Indicators (URL: https://archive.ics.uci.edu/dataset/891/cdc+diabetes+health+indicators)
 
 ## Pasos para publicar en Render sin credenciales
-#### 1. Ejecuta tu cuaderno completo en Python para generar modelo_diabetes_ganador.joblib y asegúrate de que las métricas coincidan exactamente con tu informe.
+#### 1. Ejecuta el cuaderno de Google Colab completo en Python para generar modelo_diabetes_ganador.joblib.
 
-#### 2. Crea un repositorio en GitHub (público o conectado a tu cuenta de Render) y sube app.py, requirements.txt y modelo_diabetes_ganador.joblib.
+#### 2. Crear un repositorio en GitHub y subir app.py, requirements.txt y modelo_diabetes_ganador.joblib.
 
 #### 3. Ingresa a Render, crea un New + → Web Service, conecta tu repositorio y configura: 
 - Build Command: pip install -r requirements.txt 
