@@ -6,7 +6,7 @@ Dashboard con los datos de CDC Diabetes Health Indicators (URL: https://archive.
 
 #### 2. Crea un repositorio en GitHub (público o conectado a tu cuenta de Render) y sube app.py, requirements.txt y modelo_diabetes_ganador.joblib.
 
-### 3. Ingresa a Render, crea un New + → Web Service, conecta tu repositorio y configura: 
+#### 3. Ingresa a Render, crea un New + → Web Service, conecta tu repositorio y configura: 
 - Build Command: pip install -r requirements.txt 
 - Start Command: streamlit run app.py --server.port $PORT --server.address 0.0.0.0
 
