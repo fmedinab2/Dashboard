@@ -1,125 +1,103 @@
+from pathlib import Path
+
 import joblib
-import numpy as np
 import pandas as pd
 import streamlit as st
 
-st.set_page_config(
-    page_title="Tamizaje de Riesgo de Diabetes / Prediabetes",
-    layout="wide"
-)
+st.set_page_config(page_title="Riesgo de diabetes / prediabetes", layout="wide")
+
 
 @st.cache_resource
-def load_artifact():
-    return joblib.load("modelo_diabetes_ganador.joblib")
+def cargar_modelo():
+    return joblib.load(Path(__file__).parent / "modelo_diabetes_ganador.joblib")
 
-def clean_features(df_in: pd.DataFrame) -> pd.DataFrame:
-    out = df_in.copy()
-    out["BMI"] = out["BMI"].clip(lower=10, upper=70)
-    return out
 
-artifact = load_artifact()
-model = artifact["model"]
-threshold = artifact["threshold"]
-metrics = artifact["test_metrics"]
-cm = artifact["test_cm"]
+try:
+    art = cargar_modelo()
+except Exception as e:
+    st.error(f"No se pudo cargar el modelo. Revisa que el .joblib esté en el repositorio. Detalle: {e}")
+    st.stop()
 
-st.title("Clasificador de Riesgo de Diabetes / Prediabetes")
-st.caption(
-    f"Modelo ganador: HistGradientBoostingClassifier (umbral de decisión en validación: {threshold:.3f}) | "
-    "Métrica principal: F1-score Clase 1"
-)
+modelo, umbral, m = art["model"], art["threshold"], art["test_metrics"]
 
-# 4.1 Matriz de confusión y métricas del modelo ganador en datos de prueba
-st.header("1. Desempeño del Modelo Ganador en Conjunto de Prueba")
+st.title("Clasificador de riesgo de diabetes / prediabetes")
+st.caption(f"Modelo ganador: HistGradientBoosting, umbral {umbral:.3f}. Métrica principal: F1 de la clase 1. "
+           "Fuente: CDC Diabetes Health Indicators (UCI). Es un tamizaje, no un diagnóstico.")
 
-c1, c2, c3, c4 = st.columns(4)
-c1.metric("F1-score (Clase 1)", f"{metrics['f1_1']:.4f}")
-c2.metric("AUC-ROC", f"{metrics['auc_roc']:.4f}")
-c3.metric("Precisión (Clase 1)", f"{metrics['precision_1']:.4f}")
-c4.metric("Recall (Clase 1)", f"{metrics['recall_1']:.4f}")
+st.header("Desempeño en datos de prueba")
+col = st.columns(2)
+col[0].metric("Exactitud", f"{m['Exactitud']:.4f}")
+col[1].metric("AUC-ROC", f"{m['AUC-ROC']:.4f}")
+st.table(pd.DataFrame(
+    {f"Clase {c}": [f"{m[f'{n} (C{c})']:.4f}" for n in ("Precisión", "Recall", "F1-Score")] for c in (0, 1)},
+    index=["Precisión", "Recall", "F1"]))
+st.subheader("Matriz de confusión (personas en el conjunto de prueba)")
+st.table(pd.DataFrame(art["test_cm"], index=["Real 0 (sin diabetes)", "Real 1 (pre/diabetes)"],
+                      columns=["Predicho 0", "Predicho 1"]))
 
-c5, c6, c7, c8 = st.columns(4)
-c5.metric("Exactitud", f"{metrics['accuracy']:.4f}")
-c6.metric("Precisión (Clase 0)", f"{metrics['precision_0']:.4f}")
-c7.metric("Recall (Clase 0)", f"{metrics['recall_0']:.4f}")
-c8.metric("F1-score (Clase 0)", f"{metrics['f1_0']:.4f}")
+SI_NO = {
+    "HighBP": "¿Presión arterial alta?", "HighChol": "¿Colesterol alto?",
+    "CholCheck": "¿Control de colesterol en los últimos 5 años?",
+    "Smoker": "¿Ha fumado al menos 100 cigarrillos en su vida?",
+    "Stroke": "¿Ha tenido un accidente cerebrovascular?",
+    "HeartDiseaseorAttack": "¿Enfermedad coronaria o infarto?",
+    "PhysActivity": "¿Actividad física en los últimos 30 días?",
+    "Fruits": "¿Come fruta al menos 1 vez al día?", "Veggies": "¿Come verduras al menos 1 vez al día?",
+    "HvyAlcoholConsump": "¿Consumo elevado de alcohol?", "AnyHealthcare": "¿Tiene cobertura de salud?",
+    "NoDocbcCost": "¿Dejó de ir al médico por costo?",
+    "DiffWalk": "¿Dificultad seria para caminar o subir escaleras?",
+}
+EDADES = ["18-24", "25-29", "30-34", "35-39", "40-44", "45-49", "50-54", "55-59", "60-64",
+          "65-69", "70-74", "75-79", "80 o más"]
+EDUCACION = ["Sin escolaridad / kínder", "Cursos 1 a 8", "Cursos 9 a 11", "Media completa",
+             "Superior incompleta", "Superior completa"]
+INGRESOS = ["< 10.000", "10.000-15.000", "15.000-20.000", "20.000-25.000", "25.000-35.000",
+            "35.000-50.000", "50.000-75.000", "75.000 o más"]
 
-st.subheader("Matriz de Confusión (Datos de Prueba)")
-cm_df = pd.DataFrame(
-    cm,
-    index=["Real 0 (Sin diabetes)", "Real 1 (Prediabetes/Diabetes)"],
-    columns=["Predicho 0", "Predicho 1"]
-)
-st.dataframe(cm_df, use_container_width=True)
 
-# 4.2 Formulario para ingresar los 21 atributos y obtener predicción + probabilidad
-st.header("2. Estimación Individual a partir de Encuesta de Salud")
+def categoria(etiqueta, opciones):
+    return st.selectbox(etiqueta, range(1, len(opciones) + 1), index=None,
+                        format_func=lambda x: opciones[x - 1], placeholder="Seleccione")
 
-with st.form("formulario_paciente"):
-    col_a, col_b, col_c = st.columns(3)
 
-    with col_a:
-        HighBP = st.selectbox("Presión arterial alta (HighBP)", [0, 1], format_func=lambda x: "No (0)" if x == 0 else "Sí (1)")
-        HighChol = st.selectbox("Colesterol alto (HighChol)", [0, 1], format_func=lambda x: "No (0)" if x == 0 else "Sí (1)")
-        CholCheck = st.selectbox("Control de colesterol en 5 años (CholCheck)", [0, 1], index=1, format_func=lambda x: "No (0)" if x == 0 else "Sí (1)")
-        BMI = st.number_input("Índice de Masa Corporal - BMI", min_value=10.0, max_value=98.0, value=28.0, step=0.1)
-        Smoker = st.selectbox("Fumador de al menos 100 cigarrillos (Smoker)", [0, 1], format_func=lambda x: "No (0)" if x == 0 else "Sí (1)")
-        Stroke = st.selectbox("Antecedente de accidente cerebrovascular (Stroke)", [0, 1], format_func=lambda x: "No (0)" if x == 0 else "Sí (1)")
-        HeartDiseaseorAttack = st.selectbox("Enfermedad coronaria o infarto (HeartDiseaseorAttack)", [0, 1], format_func=lambda x: "No (0)" if x == 0 else "Sí (1)")
+st.header("Evaluar a una persona")
+d = {}
+with st.form("persona"):
+    cols = st.columns(3)
+    for i, (var, pregunta) in enumerate(SI_NO.items()):
+        with cols[i % 3]:
+            d[var] = st.selectbox(pregunta, [0, 1], index=None, placeholder="Seleccione",
+                                  format_func=lambda x: "Sí" if x else "No")
+    a, b, c = st.columns(3)
+    with a:
+        d["BMI"] = st.number_input("Índice de masa corporal (12 a 98)", 12.0, 98.0, value=None, step=1.0)
+        d["Sex"] = st.selectbox("Sexo", [0, 1], index=None, placeholder="Seleccione",
+                                format_func=lambda x: "Hombre" if x else "Mujer")
+        d["Age"] = categoria("Edad", EDADES)
+    with b:
+        d["GenHlth"] = categoria("Salud general", ["Excelente", "Muy buena", "Buena", "Regular", "Mala"])
+        d["Education"] = categoria("Educación", EDUCACION)
+        d["Income"] = categoria("Ingreso anual del hogar (USD)", INGRESOS)
+    with c:
+        d["MentHlth"] = st.number_input("Días de mala salud mental (0 a 30)", 0, 30, value=None)
+        d["PhysHlth"] = st.number_input("Días de mala salud física (0 a 30)", 0, 30, value=None)
+    enviar = st.form_submit_button("Calcular predicción")
 
-    with col_b:
-        PhysActivity = st.selectbox("Actividad física fuera del trabajo (PhysActivity)", [0, 1], index=1, format_func=lambda x: "No (0)" if x == 0 else "Sí (1)")
-        Fruits = st.selectbox("Consume fruta al menos 1 vez al día (Fruits)", [0, 1], index=1, format_func=lambda x: "No (0)" if x == 0 else "Sí (1)")
-        Veggies = st.selectbox("Consume verduras al menos 1 vez al día (Veggies)", [0, 1], index=1, format_func=lambda x: "No (0)" if x == 0 else "Sí (1)")
-        HvyAlcoholConsump = st.selectbox("Consumo elevado de alcohol (HvyAlcoholConsump)", [0, 1], format_func=lambda x: "No (0)" if x == 0 else "Sí (1)")
-        AnyHealthcare = st.selectbox("Cobertura de salud (AnyHealthcare)", [0, 1], index=1, format_func=lambda x: "No (0)" if x == 0 else "Sí (1)")
-        NoDocbcCost = st.selectbox("No pudo ir al médico por costo (NoDocbcCost)", [0, 1], format_func=lambda x: "No (0)" if x == 0 else "Sí (1)")
-        GenHlth = st.slider("Salud general (GenHlth: 1=Excelente a 5=Mala)", min_value=1, max_value=5, value=3)
-
-    with col_c:
-        MentHlth = st.slider("Días de mala salud mental en últimos 30 días (MentHlth)", min_value=0, max_value=30, value=0)
-        PhysHlth = st.slider("Días de mala salud física en últimos 30 días (PhysHlth)", min_value=0, max_value=30, value=0)
-        DiffWalk = st.selectbox("Dificultad grave para caminar o subir escaleras (DiffWalk)", [0, 1], format_func=lambda x: "No (0)" if x == 0 else "Sí (1)")
-        Sex = st.selectbox("Sexo (Sex: 0=Mujer, 1=Hombre)", [0, 1], format_func=lambda x: "Mujer (0)" if x == 0 else "Hombre (1)")
-        Age = st.slider("Categoría etaria (Age: 1=18-24 ... 13=80+)", min_value=1, max_value=13, value=8)
-        Education = st.slider("Nivel educacional (Education: 1 a 6)", min_value=1, max_value=6, value=5)
-        Income = st.slider("Tramo de ingresos (Income: 1 a 8)", min_value=1, max_value=8, value=6)
-
-    submitted = st.form_submit_button("Calcular predicción")
-
-if submitted:
-    input_df = pd.DataFrame([{
-        "HighBP": HighBP,
-        "HighChol": HighChol,
-        "CholCheck": CholCheck,
-        "BMI": BMI,
-        "Smoker": Smoker,
-        "Stroke": Stroke,
-        "HeartDiseaseorAttack": HeartDiseaseorAttack,
-        "PhysActivity": PhysActivity,
-        "Fruits": Fruits,
-        "Veggies": Veggies,
-        "HvyAlcoholConsump": HvyAlcoholConsump,
-        "AnyHealthcare": AnyHealthcare,
-        "NoDocbcCost": NoDocbcCost,
-        "GenHlth": GenHlth,
-        "MentHlth": MentHlth,
-        "PhysHlth": PhysHlth,
-        "DiffWalk": DiffWalk,
-        "Sex": Sex,
-        "Age": Age,
-        "Education": Education,
-        "Income": Income
-    }])[artifact["feature_names"]]
-
-    cleaned_input = clean_features(input_df)
-    prob_clase_1 = float(model.predict_proba(cleaned_input)[0, 1])
-    pred_clase = int(prob_clase_1 >= threshold)
-
-    st.divider()
-    r1, r2 = st.columns(2)
-    r1.metric(
-        "Clase predicha",
-        "1 — Invitar a examen (Prediabetes/Diabetes)" if pred_clase == 1 else "0 — Sin riesgo prioritario"
-    )
-    r2.metric("Probabilidad estimada (Clase 1)", f"{prob_clase_1 * 100:.2f}%")
+if enviar:
+    faltan = [SI_NO.get(k, k) for k, v in d.items() if v is None]
+    if faltan:
+        st.error("Completa estos campos y vuelve a calcular: " + ", ".join(faltan))
+    else:
+        try:
+            fila = pd.DataFrame([d])[art["feature_names"]].astype(float)
+            fila["BMI"] = fila["BMI"].clip(12, 70)  # misma limpieza del cuaderno
+            p = float(modelo.predict_proba(fila)[0, 1])
+            if p >= umbral:
+                st.warning("Clase 1: invitar a examen de confirmación.")
+            else:
+                st.success("Clase 0: sin prioridad de examen según el modelo.")
+            st.metric("Probabilidad estimada de clase 1", f"{p:.1%}")
+            st.caption(f"Se clasifica como 1 desde {umbral:.1%}. El modelo usa pesos balanceados, "
+                       "por lo que este puntaje no equivale a la prevalencia real.")
+        except Exception as e:
+            st.error(f"No se pudo calcular. Revisa los datos ingresados. Detalle: {e}")
