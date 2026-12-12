@@ -113,10 +113,10 @@ with der:
     with st.container(border=True):
         st.markdown("**¿Cómo leerla?**")
         st.markdown(
-            f"- De **{miles(fn + vp)}** personas con pre/diabetes, el modelo detecta **{miles(vp)}** "
-            f"({pct(vp / (vp + fn))}) y deja pasar **{miles(fn)}**.\n"
-            f"- De **{miles(vn + fp)}** personas sin diabetes, **{miles(fp)}** ({pct(fp / (vn + fp))}) "
-            f"serían citadas a examen sin necesitarlo.\n"
+            f"- En el conjunto de prueba (**{miles(fn + vp + fp)}** registros): De **{miles(fn + vp)}** personas con pre/diabetes,"
+            f" el modelo detecta **{miles(vp)}** ({pct(vp / (vp + fn))}) y deja pasar **{miles(fn)}**.\n"
+            f"- En el conjunto de prueba (**{miles(fn + vp + fp)}** registros): De **{miles(vn + fp)}** personas sin diabetes,"
+            f" **{miles(fp)}** ({pct(fp / (vn + fp))}) serían citadas a examen sin necesitarlo.\n"
             f"- De cada 100 personas citadas, **{round(100 * vp / (vp + fp))}** tienen realmente la condición."
         )
 
