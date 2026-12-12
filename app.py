@@ -113,9 +113,9 @@ with der:
     with st.container(border=True):
         st.markdown("**¿Cómo leerla?**")
         st.markdown(
-            f"- En el conjunto de prueba (**{miles(vn + fp + fp + vp)}** registros): De **{miles(fn + vp)}** personas con pre/diabetes,"
+            f"- En el conjunto de prueba (25.368 registros): De **{miles(fn + vp)}** personas con pre/diabetes,"
             f" el modelo detecta **{miles(vp)}** ({pct(vp / (vp + fn))}) y deja pasar **{miles(fn)}**.\n"
-            f"- En el conjunto de prueba (**{miles(vn + fp + fp + vp)}** registros): De **{miles(vn + fp)}** personas sin diabetes,"
+            f"- En el conjunto de prueba (25.368 registros): De **{miles(vn + fp)}** personas sin diabetes,"
             f" **{miles(fp)}** ({pct(fp / (vn + fp))}) serían citadas a examen sin necesitarlo.\n"
             f"- De cada 100 personas citadas, **{round(100 * vp / (vp + fp))}** tienen realmente la condición."
         )
